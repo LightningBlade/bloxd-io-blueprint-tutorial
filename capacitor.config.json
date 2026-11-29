@@ -1,0 +1,9 @@
+{
+  "appId": "io.lightningblade.bloxdblueprint",
+  "appName": "Bloxd Blueprint",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}
