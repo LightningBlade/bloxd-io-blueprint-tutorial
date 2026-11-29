@@ -53,7 +53,7 @@ function draw3D(){
  const rect=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2),width=Math.max(320,Math.floor(rect.width)),height=360;
  canvas.width=Math.floor(width*dpr);canvas.height=Math.floor(height*dpr);canvas.style.height=height+"px";
  const ctx=canvas.getContext("2d");ctx.scale(dpr,dpr);ctx.clearRect(0,0,width,height);
- const source=state.view3d==="current"?b.layers[state.layer].blocks:b.voxels;
+ const source=state.view3d==="current"?b.layers[state.layer].blocks:state.view3d==="progress"?b.voxels.filter(v=>v.y<=b.layers[state.layer].y):b.voxels;
  const blocks=source.slice(0,18000);
  const tw=Math.max(5,Math.min(18,Math.floor((width-70)/(b.size.x+b.size.z+2)))),th=tw*.5,unitY=th*1.7;
  let minX=0,maxX=0,minY=0,maxY=0;
@@ -71,7 +71,7 @@ function draw3D(){
   const right=[top[2],top[1],[x+cubeW/2,y+cubeH/2+up],[x,y+cubeH+up]];
   poly(left,shade(co,.66));poly(right,shade(co,.82));poly(top,co);
  });
- ctx.fillStyle="#98a8c3";ctx.font="11px Segoe UI";ctx.fillText(state.view3d==="all"?"Full build · all occupied layers":"Layer view · local Y "+b.layers[state.layer].y,12,height-12);
+ ctx.fillStyle="#98a8c3";ctx.font="11px Segoe UI";ctx.fillText(state.view3d==="all"?"Full build · all occupied layers":state.view3d==="progress"?"Build progress · through layer "+(state.layer+1)+" of "+b.layers.length:"Layer view · local Y "+b.layers[state.layer].y,12,height-12);
 }
 function renderColorLegend(b){
  const seen=new Map();for(const [id,count] of b.idCounts){const name=rootName(blockName(id));if(!seen.has(name))seen.set(name,{ids:[],count:0});seen.get(name).ids.push(id);seen.get(name).count+=count;}
@@ -86,7 +86,7 @@ function renderMaterials(b){const ms=totals(b),q=$("material-search").value.trim
 function renderLayer(){
  const b=state.builds[state.active],layer=b.layers[state.layer];if(!layer)return;
  draw3D();renderColorLegend(b);
- $("view-all").classList.toggle("active",state.view3d==="all");$("view-current").classList.toggle("active",state.view3d==="current");
+ $("view-all").classList.toggle("active",state.view3d==="all");$("view-current").classList.toggle("active",state.view3d==="current");$("view-progress").classList.toggle("active",state.view3d==="progress");
  $("layer-counter").textContent="Layer "+(state.layer+1)+" / "+b.layers.length;
  $("layer-title").textContent="Local Y = "+layer.y;
  $("layer-info").textContent=fmt(layer.blocks.length)+" block placements on this layer. X runs left to right; Z runs top to bottom.";
@@ -112,7 +112,7 @@ function renderLayer(){
 function guideJSON(b){return {format:"Bloxd.io .bloxdschem tutorial (beta decoder)",sourceFile:b.fileName,schematicName:b.name,selectionOffsetInPaddedChunkGrid:b.origin,storedDimensions:b.size,occupiedNonAirBounds:b.occupiedSize,outOfBoundsBlockCount:b.outOfBounds,unparsedTrailingMetadataBytes:b.metadataBytes,totalBlocks:b.voxels.length,chunks:b.chunks,metadataNote:"Custom block/entity metadata after the chunk array is not decoded by this version.",materials:totals(b).map(m=>({name:m.name,count:m.count,blockIds:m.ids})),steps:b.layers.map(l=>({localY:l.y,blockCount:l.blocks.length,blocks:l.blocks.map(v=>({x:v.x,y:v.y,z:v.z,blockId:v.id,blockName:blockName(v.id)}))}))};}
 function download(name,data,type){const u=URL.createObjectURL(new Blob([data],{type})),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(u);}
 $("file-input").addEventListener("change",e=>addFiles(e.target.files));const dz=$("dropzone");["dragenter","dragover"].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add("dragover");}));["dragleave","drop"].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove("dragover");}));dz.addEventListener("drop",e=>addFiles(e.dataTransfer.files));
-$("view-all").addEventListener("click",()=>{state.view3d="all";renderLayer();});$("view-current").addEventListener("click",()=>{state.view3d="current";renderLayer();});window.addEventListener("resize",()=>{if(state.builds.length)draw3D();});
+$("view-all").addEventListener("click",()=>{state.view3d="all";renderLayer();});$("view-current").addEventListener("click",()=>{state.view3d="current";renderLayer();});$("view-progress").addEventListener("click",()=>{state.view3d="progress";renderLayer();});window.addEventListener("resize",()=>{if(state.builds.length)draw3D();});
 $("prev-step").addEventListener("click",()=>{if(state.layer>0){state.layer--;renderLayer();}});$("next-step").addEventListener("click",()=>{if(state.layer<state.builds[state.active].layers.length-1){state.layer++;renderLayer();}});$("material-search").addEventListener("input",()=>renderMaterials(state.builds[state.active]));$("reset-checks").addEventListener("click",()=>{$("materials-list").querySelectorAll("input").forEach(i=>{i.checked=false;i.closest(".material-row").classList.remove("checked");});});
 $("export-json").addEventListener("click",()=>{const b=state.builds[state.active];download(b.name.replace(/[^a-z0-9-_]+/gi,"-")+"-guide.json",JSON.stringify(guideJSON(b),null,2),"application/json");});
 function printGuide(){
