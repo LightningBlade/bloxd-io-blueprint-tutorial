@@ -16,6 +16,16 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Create version tag for the release
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          $tag = "v$version"
+          git fetch --tags origin
+          if (-not (git tag -l $tag)) {
+            git tag $tag
+            git push origin $tag
+          }
       - name: Build and publish Windows installer
         run: npm run release:win
         env:
