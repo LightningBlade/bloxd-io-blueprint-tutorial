@@ -4,7 +4,7 @@ Bloxd Blueprint is a community-made tool for turning Bloxd.io `.bloxdschem` file
 
 ## Web version
 
-The static website is deployed using the GitHub Pages workflow. After the first push, open **Settings → Pages** and choose **GitHub Actions** as the source if GitHub has not enabled it automatically.
+The static website is deployed using the GitHub Pages workflow. **One-time setup is required:** open the repository **Settings → Pages → Build and deployment**, set **Source** to **GitHub Actions**, and save. The workflow token cannot create the Pages site itself, so the first deployment will fail until you enable it here.
 
 Website address: https://lightningblade.github.io/bloxd-io-blueprint-tutorial/
 
@@ -17,7 +17,7 @@ The Electron app wraps the same local website. It checks GitHub Releases for upd
 3. Create and push a matching version tag, e.g. `git tag v1.0.0` then `git push origin v1.0.0`.
 4. The Windows workflow builds an x64 NSIS installer and publishes it to GitHub Releases.
 
-GitHub Actions needs permission to write repository contents/releases. The workflow declares `contents: write`.
+GitHub Actions needs permission to write repository contents/releases. The workflow declares `contents: write`. If a release build is denied, open **Settings → Actions → General → Workflow permissions** and allow read/write permissions.
 
 ## Current features
 
