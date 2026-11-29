@@ -54,16 +54,17 @@ function draw3D(){
  canvas.width=Math.floor(width*dpr);canvas.height=Math.floor(height*dpr);canvas.style.height=height+"px";
  const ctx=canvas.getContext("2d");ctx.scale(dpr,dpr);ctx.clearRect(0,0,width,height);
  const source=state.view3d==="current"?b.layers[state.layer].blocks:b.voxels;
- const blocks=source.slice().sort((a,c)=>(a.x+a.z+a.y)-(c.x+c.z+c.y)||a.y-c.y);
+ const blocks=source.slice(0,18000);
  const tw=Math.max(5,Math.min(18,Math.floor((width-70)/(b.size.x+b.size.z+2)))),th=tw*.5,unitY=th*1.7;
- const xs=blocks.map(v=>(v.x-v.z)*tw/2),ys=blocks.map(v=>((v.x+v.z)*th/2)-v.y*unitY);
- const minX=Math.min(...xs,0),maxX=Math.max(...xs,0),minY=Math.min(...ys,0),maxY=Math.max(...ys,0);
+ let minX=0,maxX=0,minY=0,maxY=0;
+ for(const v of blocks){const x=(v.x-v.z)*tw/2,y=((v.x+v.z)*th/2)-v.y*unitY;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
+ blocks.sort((a,c)=>(a.x+a.z+a.y)-(c.x+c.z+c.y)||a.y-c.y);
  const scale=Math.min(1,(width-36)/Math.max(1,maxX-minX+tw),(height-40)/Math.max(1,maxY-minY+unitY*2));
  const ox=(width-(maxX-minX)*scale)/2-minX*scale,oy=24-minY*scale;
  const cubeW=tw*scale,cubeH=th*scale,up=unitY*scale;
  const poly=(pts,fill)=>{ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle="rgba(7,12,24,.45)";ctx.lineWidth=.65;ctx.stroke();};
- if(blocks.length>18000){ctx.fillStyle="#b9c6dd";ctx.font="13px Segoe UI";ctx.fillText("Large blueprint: showing the first 18,000 placements.",16,22);}
- blocks.slice(0,18000).forEach(v=>{
+ if(source.length>blocks.length){ctx.fillStyle="#b9c6dd";ctx.font="13px Segoe UI";ctx.fillText("Large blueprint: showing "+fmt(blocks.length)+" of "+fmt(source.length)+" placements.",16,22);}
+ blocks.forEach(v=>{
   const x=ox+(v.x-v.z)*cubeW/2,y=oy+((v.x+v.z)*cubeH/2)-v.y*up,co=color(v.id);
   const top=[[x,y],[x+cubeW/2,y+cubeH/2],[x,y+cubeH],[x-cubeW/2,y+cubeH/2]];
   const left=[top[3],top[2],[x,y+cubeH+up],[x-cubeW/2,y+cubeH/2+up]];
