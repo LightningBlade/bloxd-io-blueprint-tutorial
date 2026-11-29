@@ -15,7 +15,7 @@ app.whenReady().then(() => {
   createWindow();
   if (app.isPackaged) {
     autoUpdater.autoDownload = false;
-    autoUpdater.checkForUpdates().catch(e => console.warn("Update check failed:", e.message));
+    // Register listeners before starting the network check so a fast response cannot be missed.
     autoUpdater.on("update-available", async info => {
       const result = await dialog.showMessageBox(mainWindow, {
         type: "info", buttons: ["Download update", "Later"], defaultId: 0, cancelId: 1,
@@ -33,6 +33,7 @@ app.whenReady().then(() => {
       if (result.response === 0) autoUpdater.quitAndInstall();
     });
     autoUpdater.on("error", e => console.warn("Updater error:", e.message));
+    autoUpdater.checkForUpdates().catch(e => console.warn("Update check failed:", e.message));
   }
   app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
