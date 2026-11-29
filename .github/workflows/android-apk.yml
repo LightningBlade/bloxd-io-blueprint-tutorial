@@ -1,0 +1,57 @@
+name: Build Android APK
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install Node dependencies
+        run: npm install
+      - name: Prepare web assets
+        run: |
+          mkdir -p www
+          cp index.html styles.css app.js www/
+      - name: Generate Android project
+        run: npx cap add android
+      - name: Sync Capacitor
+        run: npx cap sync android
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - name: Upload APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [[ "$TAG" == "v"* ]]; then
+            for attempt in {1..18}; do
+              if gh release view "$TAG" >/dev/null 2>&1; then break; fi
+              sleep 10
+            done
+            gh release upload "$TAG" android/app/build/outputs/apk/debug/app-debug.apk --clobber
+          else
+            echo "Manual run without a version tag: APK will be uploaded as a workflow artifact instead."
+          fi
+      - name: Save APK as workflow artifact
+        if: startsWith(github.ref, 'refs/heads/')
+        uses: actions/upload-artifact@v6
+        with:
+          name: Bloxd-Blueprint-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
