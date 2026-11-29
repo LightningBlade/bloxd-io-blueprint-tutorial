@@ -28,7 +28,7 @@ Open [GitHub Releases](https://github.com/LightningBlade/bloxd-io-blueprint-tuto
 The desktop app is packaged with Electron and distributed as an NSIS installer.
 
 - **Windows 10 and Windows 11, 64-bit Intel/AMD (x64):** supported target.
-- **Windows 10 and Windows 11, ARM64:** ARM64 installer target is being added.
+- **Windows 10 and Windows 11, ARM64:** an ARM64 installer target is configured for the v1.0.2 cloud build; the resulting installer still needs testing on a real ARM64 Windows device.
 - Windows 7, 8 and 8.1 are not supported by the current Electron runtime.
 - 32-bit Windows is not supported.
 
@@ -36,7 +36,7 @@ The installer checks GitHub Releases for app updates when it starts. Windows may
 
 ### Android
 
-An Android APK is built in GitHub Actions using Capacitor and Android's Gradle build tools. The intended compatibility target is **Android 8.0 (Oreo) and newer** on devices with a working Android System WebView.
+An Android APK is built in GitHub Actions using Capacitor and Android's Gradle build tools. The configured compatibility target is **Android 8.0 (Oreo) and newer** on devices with a working Android System WebView. The first APK build must complete successfully before an installable APK is available.
 
 - Download the APK asset from a GitHub Release and allow installation from your browser/file manager when Android asks.
 - The APK is currently a sideload build, not a Play Store release.
