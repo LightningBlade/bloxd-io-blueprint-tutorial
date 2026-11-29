@@ -8,7 +8,8 @@
   "scripts": {
     "start": "electron .",
     "pack:win": "electron-builder --win nsis",
-    "release:win": "electron-builder --win nsis --publish always"
+    "release:win": "electron-builder --win nsis --publish always",
+    "test": "node scripts/smoke-test.cjs"
   },
   "devDependencies": {
     "electron": "^35.0.0",
@@ -20,10 +21,25 @@
   "build": {
     "appId": "io.lightningblade.bloxdblueprint",
     "productName": "Bloxd Blueprint",
-    "directories": { "output": "dist" },
-    "files": ["index.html", "styles.css", "app.js", "desktop/**/*", "package.json"],
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "index.html",
+      "styles.css",
+      "app.js",
+      "desktop/**/*",
+      "package.json"
+    ],
     "win": {
-      "target": [{"target": "nsis", "arch": ["x64"]}]
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
     },
     "nsis": {
       "oneClick": false,
@@ -31,6 +47,13 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
     },
-    "publish": [{"provider": "github", "owner": "LightningBlade", "repo": "bloxd-io-blueprint-tutorial", "releaseType": "release"}]
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "LightningBlade",
+        "repo": "bloxd-io-blueprint-tutorial",
+        "releaseType": "release"
+      }
+    ]
   }
 }
