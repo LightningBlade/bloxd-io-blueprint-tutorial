@@ -1,7 +1,7 @@
 {
   "name": "bloxd-blueprint",
-  "version": "1.0.1",
-  "description": "Bloxd.io schematic tutorial maker for web and Windows",
+  "version": "1.0.2",
+  "description": "Bloxd.io schematic tutorial maker for web, Windows, and Android",
   "main": "desktop/main.js",
   "author": "LightningBlade",
   "license": "MIT",
@@ -9,14 +9,18 @@
     "start": "electron .",
     "pack:win": "electron-builder --win nsis",
     "release:win": "electron-builder --win nsis --publish always",
-    "test": "node scripts/smoke-test.cjs"
+    "test": "node scripts/smoke-test.cjs",
+    "build:android": "cap sync android"
   },
   "devDependencies": {
     "electron": "^35.0.0",
-    "electron-builder": "^26.0.0"
+    "electron-builder": "^26.0.0",
+    "@capacitor/cli": "^7.4.3"
   },
   "dependencies": {
-    "electron-updater": "^6.6.2"
+    "electron-updater": "^6.6.2",
+    "@capacitor/core": "^7.4.3",
+    "@capacitor/android": "^7.4.3"
   },
   "build": {
     "appId": "io.lightningblade.bloxdblueprint",
@@ -36,7 +40,8 @@
         {
           "target": "nsis",
           "arch": [
-            "x64"
+            "x64",
+            "arm64"
           ]
         }
       ]
