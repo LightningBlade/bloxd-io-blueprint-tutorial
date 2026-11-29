@@ -1,6 +1,6 @@
 {
   "name": "bloxd-blueprint",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Bloxd.io schematic tutorial maker for web and Windows",
   "main": "desktop/main.js",
   "author": "LightningBlade",
