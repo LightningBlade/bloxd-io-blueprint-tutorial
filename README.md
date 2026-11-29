@@ -33,15 +33,3 @@ GitHub Actions needs permission to write repository contents/releases. The workf
 The decoder has been checked against two supplied Bloxd examples: `i_h8_mobfarm1.bloxdschem` (439 non-air blocks, 20 block IDs, 12 occupied layers, stored dimensions 18 × 14 × 20) and `i_h8_mobfarm2.bloxdschem` (523 non-air blocks, 20 block IDs, 13 occupied layers, stored dimensions 19 × 13 × 20). It reads the chunk array using Avro-style values and 32³ RLE chunks. This is a limited sample test, not proof that every Bloxd version or schematic variant is supported. Coordinates preserve the selection offset in the padded chunk grid. Custom block/entity metadata after the chunk array is not decoded yet, so signs, labels, or special block state may not be reproduced in the guide. Unknown block IDs are shown numerically; verify results against the original build.
 
 The block-name lookup is best-effort and uses a public community catalogue when available; otherwise built-in names and numeric IDs are shown.
-
-## Local Windows development
-
-Requires Node.js 22+ and npm:
-
-```bash
-npm install
-npm start
-npm run pack:win
-```
-
-The unsigned installer may trigger a Windows SmartScreen unknown-publisher warning. This project is not affiliated with or endorsed by Bloxd.io.
