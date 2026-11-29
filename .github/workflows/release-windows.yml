@@ -1,8 +1,7 @@
 name: Build and publish Windows installer
 on:
   push:
-    tags:
-      - "v*"
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: write
