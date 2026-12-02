@@ -2,7 +2,7 @@
 "use strict";
 const CHUNK=32, VOLUME=CHUNK*CHUNK*CHUNK;
 const FALLBACK=new Map([[0,"Air"],[2,"Dirt"],[4,"Grass Block"],[5,"Sand"],[7,"Gravel"],[8,"Snow"],[15,"Maple Wood Planks"],[28,"Stone"],[29,"Messy Stone"],[31,"Smooth Stone"],[45,"Diamond Ore"],[106,"Glass"],[108,"Blue Glass"],[113,"Green Glass"],[117,"Orange Glass"],[119,"Purple Glass"],[120,"Red Glass"],[122,"Yellow Glass"],[126,"Water"],[128,"Bricks"],[129,"Stone Bricks"],[140,"Obsidian"],[147,"Bedrock"],[932,"Pear Trapdoor|meta|rot3|closed"],[952,"Board"],[953,"Board|meta|rot2"],[954,"Board|meta|rot3"],[955,"Board|meta|rot4"],[1273,"Wood Spikes"],[1277,"Diamond Spikes"],[1491,"Lava"],[1492,"Fat Brown Mushroom"]]);
-const state={builds:[],active:0,layer:0,names:FALLBACK,view3d:"progress",textureOverrides:null,textureImages:new Map()};
+const state={builds:[],active:0,layer:0,names:FALLBACK,view3d:"progress",textureOverrides:null,textureImages:new Map(),camera:{yaw:Math.PI/4,pitch:0.58,zoom:1,panX:0,panY:0}};
 const $=id=>document.getElementById(id), fmt=n=>Number(n).toLocaleString("en-US");
 function uvar(bytes,pos){let n=0,shift=0;for(let i=0;i<10;i++){if(pos.i>=bytes.length)throw Error("Unexpected end of file while reading a number.");const b=bytes[pos.i++];n+=(b&127)*Math.pow(2,shift);if(!(b&128))return n;shift+=7;}throw Error("Invalid number in schematic.");}
 function avint(bytes,pos){const n=uvar(bytes,pos);return n%2===0?n/2:-(n+1)/2;}
@@ -87,28 +87,44 @@ async function loadDefaultTextures(){
 }
 function draw3D(){
  const canvas=$("blueprint-3d"),b=state.builds[state.active];if(!canvas||!b)return;
- const rect=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2),width=Math.max(320,Math.floor(rect.width)),height=360;
- canvas.width=Math.floor(width*dpr);canvas.height=Math.floor(height*dpr);canvas.style.height=height+"px";
- const ctx=canvas.getContext("2d");ctx.scale(dpr,dpr);ctx.clearRect(0,0,width,height);
+ const rect=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2),width=Math.max(320,Math.floor(rect.width)),height=Math.max(280,Math.floor(rect.height||360));
+ canvas.width=Math.floor(width*dpr);canvas.height=Math.floor(height*dpr);
+ const ctx=canvas.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
  const source=state.view3d==="current"?b.layers[state.layer].blocks:state.view3d==="progress"?b.voxels.filter(v=>v.y<=b.layers[state.layer].y):b.voxels;
- const blocks=source.slice(0,18000);
- const tw=Math.max(5,Math.min(18,Math.floor((width-70)/(b.size.x+b.size.z+2)))),th=tw*.5,unitY=th*1.7;
- let minX=0,maxX=0,minY=0,maxY=0;
- for(const v of blocks){const x=(v.x-v.z)*tw/2,y=((v.x+v.z)*th/2)-v.y*unitY;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
- blocks.sort((a,c)=>(a.x+a.z+a.y)-(c.x+c.z+c.y)||a.y-c.y);
- const scale=Math.min(1,(width-36)/Math.max(1,maxX-minX+tw),(height-40)/Math.max(1,maxY-minY+unitY*2));
- const ox=(width-(maxX-minX)*scale)/2-minX*scale,oy=24-minY*scale;
- const cubeW=tw*scale,cubeH=th*scale,up=unitY*scale;
- const poly=(pts,fill)=>{ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle="rgba(7,12,24,.45)";ctx.lineWidth=.65;ctx.stroke();};
- if(source.length>blocks.length){ctx.fillStyle="#b9c6dd";ctx.font="13px Segoe UI";ctx.fillText("Large blueprint: showing "+fmt(blocks.length)+" of "+fmt(source.length)+" placements.",16,22);}
- blocks.forEach(v=>{
-  const x=ox+(v.x-v.z)*cubeW/2,y=oy+((v.x+v.z)*cubeH/2)-v.y*up,co=color(v.id);
-  const top=[[x,y],[x+cubeW/2,y+cubeH/2],[x,y+cubeH],[x-cubeW/2,y+cubeH/2]];
-  const left=[top[3],top[2],[x,y+cubeH+up],[x-cubeW/2,y+cubeH/2+up]];
-  const right=[top[2],top[1],[x+cubeW/2,y+cubeH/2+up],[x,y+cubeH+up]];
-  texturedPoly(ctx,left,textureImage(v.id,"side"),shade(co,.66));texturedPoly(ctx,right,textureImage(v.id,"side"),shade(co,.82));texturedPoly(ctx,top,textureImage(v.id,"top"),co);
- });
- ctx.fillStyle="#98a8c3";ctx.font="11px Segoe UI";ctx.fillText(state.view3d==="all"?"Full build · all occupied layers":state.view3d==="progress"?"Build progress · through layer "+(state.layer+1)+" of "+b.layers.length:"Layer view · local Y "+b.layers[state.layer].y,12,height-12);
+ const blocks=source.slice(0,18000),cam=state.camera,cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw),cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);
+ const project=(x,y,z)=>{const rx=x*cy-z*sy,rz=x*sy+z*cy;return [rx,rz*sp-y*cp];};
+ let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+ for(const v of blocks)for(const c of [[0,0,0],[1,0,0],[0,0,1],[1,0,1],[0,1,0],[1,1,0],[0,1,1],[1,1,1]]){const q=project(v.x+c[0],v.y+c[1],v.z+c[2]);minX=Math.min(minX,q[0]);maxX=Math.max(maxX,q[0]);minY=Math.min(minY,q[1]);maxY=Math.max(maxY,q[1]);}
+ const spanX=Math.max(1,maxX-minX),spanY=Math.max(1,maxY-minY),fit=Math.min((width-44)/spanX,(height-52)/spanY),scale=fit*cam.zoom;
+ const ox=(width-(minX+maxX)*scale)/2+cam.panX,oy=(height-(minY+maxY)*scale)/2+cam.panY;
+ const point=(x,y,z)=>{const q=project(x,y,z);return [ox+q[0]*scale,oy+q[1]*scale];};
+ const shade=(hex,factor)=>{const n=parseInt(hex.slice(1),16),r=Math.round((n>>16)*factor),g=Math.round(((n>>8)&255)*factor),bl=Math.round((n&255)*factor);return "rgb("+r+","+g+","+bl+")";};
+ const faces=[];
+ for(const v of blocks){
+  const co=color(v.id),top=[[v.x,v.y+1,v.z],[v.x+1,v.y+1,v.z],[v.x+1,v.y+1,v.z+1],[v.x,v.y+1,v.z+1]].map(p=>point(...p));
+  const xFace=(cy>=0?[[v.x+1,v.y,v.z],[v.x+1,v.y,v.z+1],[v.x+1,v.y+1,v.z+1],[v.x+1,v.y+1,v.z]]:[[v.x,v.y,v.z+1],[v.x,v.y,v.z],[v.x,v.y+1,v.z],[v.x,v.y+1,v.z+1]]).map(p=>point(...p));
+  const zFace=(sy>=0?[[v.x,v.y,v.z+1],[v.x+1,v.y,v.z+1],[v.x+1,v.y+1,v.z+1],[v.x,v.y+1,v.z+1]]:[[v.x+1,v.y,v.z],[v.x,v.y,v.z],[v.x,v.y+1,v.z],[v.x+1,v.y+1,v.z]]).map(p=>point(...p));
+  const depth=(v.x*cy-v.z*sy)+(v.x*sy+v.z*cy)+v.y*.35;
+  faces.push({depth,items:[[xFace,textureImage(v.id,"side"),shade(co,.66)],[zFace,textureImage(v.id,"side"),shade(co,.82)],[top,textureImage(v.id,"top"),co]]});
+ }
+ faces.sort((a,b)=>a.depth-b.depth);
+ for(const face of faces)for(const item of face.items)texturedPoly(ctx,item[0],item[1],item[2]);
+ if(source.length>blocks.length){ctx.fillStyle="#b9c6dd";ctx.font="12px Segoe UI";ctx.fillText("Showing "+fmt(blocks.length)+" of "+fmt(source.length)+" block placements.",12,20);}
+ ctx.fillStyle="#98a8c3";ctx.font="11px Segoe UI";
+ ctx.fillText((state.view3d==="all"?"Full build":state.view3d==="progress"?"Build progress · through layer "+(state.layer+1)+" of "+b.layers.length:"Current layer")+" · drag to rotate · wheel to zoom · right-drag to move",12,height-12);
+}
+function resetCamera(){state.camera={yaw:Math.PI/4,pitch:0.58,zoom:1,panX:0,panY:0};draw3D();}
+function setup3DControls(){
+ const canvas=$("blueprint-3d");if(!canvas||canvas.dataset.controlsReady)return;canvas.dataset.controlsReady="1";
+ let active=null,lastX=0,lastY=0;
+ canvas.addEventListener("contextmenu",e=>e.preventDefault());
+ canvas.addEventListener("pointerdown",e=>{active=(e.button===2||e.shiftKey)?"pan":"rotate";lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);canvas.classList.add("dragging");});
+ canvas.addEventListener("pointermove",e=>{if(!active)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;if(active==="rotate"){state.camera.yaw+=dx*.009;state.camera.pitch=Math.max(-1.15,Math.min(1.15,state.camera.pitch+dy*.008));}else{state.camera.panX+=dx;state.camera.panY+=dy;}draw3D();});
+ const stop=()=>{active=null;canvas.classList.remove("dragging");};canvas.addEventListener("pointerup",stop);canvas.addEventListener("pointercancel",stop);canvas.addEventListener("lostpointercapture",stop);
+ canvas.addEventListener("wheel",e=>{e.preventDefault();state.camera.zoom=Math.max(.25,Math.min(5,state.camera.zoom*Math.exp(-e.deltaY*.001)));draw3D();},{passive:false});
+ $("zoom-in").addEventListener("click",()=>{state.camera.zoom=Math.min(5,state.camera.zoom*1.2);draw3D();});
+ $("zoom-out").addEventListener("click",()=>{state.camera.zoom=Math.max(.25,state.camera.zoom/1.2);draw3D();});
+ $("reset-camera").addEventListener("click",resetCamera);
 }
 function renderColorLegend(b){
  const seen=new Map();for(const [id,count] of b.idCounts){const name=rootName(blockName(id));if(!seen.has(name))seen.set(name,{ids:[],count:0});seen.get(name).ids.push(id);seen.get(name).count+=count;}
@@ -170,5 +186,5 @@ function printGuide(){
 }
 $("print-guide").addEventListener("click",printGuide);
 $("copy-coordinates").addEventListener("click",async()=>{const b=state.builds[state.active],l=b.layers[state.layer],txt=l.blocks.map(v=>[blockName(v.id),v.x,v.y,v.z,v.id].join("\t")).join("\n");try{await navigator.clipboard.writeText(txt);$("copy-coordinates").textContent="Copied ✓";}catch(e){download("layer-"+l.y+"-coordinates.tsv",txt,"text/tab-separated-values");}});
-loadCatalog();loadDefaultTextures();
+setup3DControls();loadCatalog();loadDefaultTextures();
 })();
