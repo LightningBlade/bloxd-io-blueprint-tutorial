@@ -2,7 +2,7 @@
 "use strict";
 const CHUNK=32, VOLUME=CHUNK*CHUNK*CHUNK;
 const FALLBACK=new Map([[0,"Air"],[2,"Dirt"],[4,"Grass Block"],[5,"Sand"],[7,"Gravel"],[8,"Snow"],[15,"Maple Wood Planks"],[28,"Stone"],[29,"Messy Stone"],[31,"Smooth Stone"],[45,"Diamond Ore"],[106,"Glass"],[108,"Blue Glass"],[113,"Green Glass"],[117,"Orange Glass"],[119,"Purple Glass"],[120,"Red Glass"],[122,"Yellow Glass"],[126,"Water"],[128,"Bricks"],[129,"Stone Bricks"],[140,"Obsidian"],[147,"Bedrock"],[932,"Pear Trapdoor|meta|rot3|closed"],[952,"Board"],[953,"Board|meta|rot2"],[954,"Board|meta|rot3"],[955,"Board|meta|rot4"],[1273,"Wood Spikes"],[1277,"Diamond Spikes"],[1491,"Lava"],[1492,"Fat Brown Mushroom"]]);
-const state={builds:[],active:0,layer:0,names:FALLBACK,view3d:"all"};
+const state={builds:[],active:0,layer:0,names:FALLBACK,view3d:"progress",textureOverrides:null,textureImages:new Map()};
 const $=id=>document.getElementById(id), fmt=n=>Number(n).toLocaleString("en-US");
 function uvar(bytes,pos){let n=0,shift=0;for(let i=0;i<10;i++){if(pos.i>=bytes.length)throw Error("Unexpected end of file while reading a number.");const b=bytes[pos.i++];n+=(b&127)*Math.pow(2,shift);if(!(b&128))return n;shift+=7;}throw Error("Invalid number in schematic.");}
 function avint(bytes,pos){const n=uvar(bytes,pos);return n%2===0?n/2:-(n+1)/2;}
@@ -48,6 +48,43 @@ function totals(build){const m=new Map();for(const [id,count] of build.idCounts)
 const BLOCK_COLORS=new Map([[2,"#8b6548"],[4,"#68a84b"],[5,"#d8c17a"],[7,"#8b8b86"],[8,"#e8f3fa"],[15,"#a4774c"],[28,"#858b94"],[29,"#77766f"],[31,"#b6b9bd"],[45,"#49a6d7"],[106,"#c4e9ef"],[108,"#4b91dc"],[113,"#4eae72"],[117,"#e49a45"],[119,"#9368cb"],[120,"#d95858"],[122,"#e4cf4c"],[126,"#328bd0"],[128,"#a95e48"],[129,"#a0a4a8"],[140,"#343747"],[147,"#373b43"],[1491,"#ef7138"],[1492,"#9a6246"]]);
 function color(id){return BLOCK_COLORS.get(id)||"#9a91b8";}
 function shade(hex,factor){const n=parseInt(hex.slice(1),16),r=Math.max(0,Math.min(255,Math.round((n>>16)*factor))),g=Math.max(0,Math.min(255,Math.round(((n>>8)&255)*factor))),b=Math.max(0,Math.min(255,Math.round((n&255)*factor)));return "rgb("+r+","+g+","+b+")";}
+const TEXTURE_ALIASES={2:"dirt",4:"grass",5:"sand",7:"gravel",8:"snow",15:"planks_maple",28:"stone",29:"messy_stone",31:"smooth_stone",45:"diamond_ore",106:"glass",108:"glass_blue",113:"glass_green",117:"glass_orange",119:"glass_purple",120:"glass_red",122:"glass_yellow",126:"water",128:"brick",129:"stonebrick",140:"obsidian",147:"bedrock",1491:"lava0"};
+function textureCandidates(id,face){
+ const name=rootName(blockName(id)).toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"");
+ const base=TEXTURE_ALIASES[id]||name;
+ const list=[];
+ if(id===4){list.push(face==="top"?"grass_top":"grass_block_side");}
+ else if(id===15){list.push("planks_maple");}
+ else if(id===5){list.push("sand");}
+ else if(id===8){list.push("snow");}
+ else if(id===106||[108,113,117,119,120,122].includes(id)){list.push(base);}
+ else {list.push(base,base+"_side",base+"_top");}
+ return [...new Set(list)];
+}
+function textureImage(id,face){
+ if(!state.textureOverrides)return null;
+ for(const key of textureCandidates(id,face)){
+  const src=state.textureOverrides[key];if(!src)continue;
+  if(state.textureImages.has(key))return state.textureImages.get(key);
+  const img=new Image();state.textureImages.set(key,img);img.onload=()=>{if(state.builds.length)draw3D();};img.onerror=()=>state.textureImages.delete(key);img.src=src;return img;
+ }
+ return null;
+}
+function texturedPoly(ctx,pts,img,fallback){
+ ctx.save();ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.closePath();
+ if(img&&img.complete&&img.naturalWidth){ctx.save();ctx.clip();const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y;ctx.drawImage(img,x,y,w,h);ctx.restore();}
+ else{ctx.fillStyle=fallback;ctx.fill();}
+ ctx.strokeStyle="rgba(7,12,24,.45)";ctx.lineWidth=.65;ctx.stroke();ctx.restore();
+}
+async function loadDefaultTextures(){
+ try{
+  const response=await fetch("https://raw.githubusercontent.com/LightningBlade/bloxd-io-textures/main/_json/default.json",{cache:"force-cache"});
+  if(!response.ok)throw Error("Default texture pack request failed ("+response.status+")");
+  const pack=await response.json();if(!pack.textureOverrides||typeof pack.textureOverrides!=="object")throw Error("Default texture pack has no textureOverrides");
+  state.textureOverrides=pack.textureOverrides;state.textureImages.clear();
+  if(state.builds.length){draw3D();status("Default Bloxd textures loaded ("+Object.keys(pack.textureOverrides).length+" textures).");}
+ }catch(error){console.warn("Could not load the forked default Bloxd texture pack:",error);status("Using fallback block colours because the default texture pack could not be loaded.",true);}
+}
 function draw3D(){
  const canvas=$("blueprint-3d"),b=state.builds[state.active];if(!canvas||!b)return;
  const rect=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2),width=Math.max(320,Math.floor(rect.width)),height=360;
@@ -69,7 +106,7 @@ function draw3D(){
   const top=[[x,y],[x+cubeW/2,y+cubeH/2],[x,y+cubeH],[x-cubeW/2,y+cubeH/2]];
   const left=[top[3],top[2],[x,y+cubeH+up],[x-cubeW/2,y+cubeH/2+up]];
   const right=[top[2],top[1],[x+cubeW/2,y+cubeH/2+up],[x,y+cubeH+up]];
-  poly(left,shade(co,.66));poly(right,shade(co,.82));poly(top,co);
+  texturedPoly(ctx,left,textureImage(v.id,"side"),shade(co,.66));texturedPoly(ctx,right,textureImage(v.id,"side"),shade(co,.82));texturedPoly(ctx,top,textureImage(v.id,"top"),co);
  });
  ctx.fillStyle="#98a8c3";ctx.font="11px Segoe UI";ctx.fillText(state.view3d==="all"?"Full build · all occupied layers":state.view3d==="progress"?"Build progress · through layer "+(state.layer+1)+" of "+b.layers.length:"Layer view · local Y "+b.layers[state.layer].y,12,height-12);
 }
@@ -133,5 +170,5 @@ function printGuide(){
 }
 $("print-guide").addEventListener("click",printGuide);
 $("copy-coordinates").addEventListener("click",async()=>{const b=state.builds[state.active],l=b.layers[state.layer],txt=l.blocks.map(v=>[blockName(v.id),v.x,v.y,v.z,v.id].join("\t")).join("\n");try{await navigator.clipboard.writeText(txt);$("copy-coordinates").textContent="Copied ✓";}catch(e){download("layer-"+l.y+"-coordinates.tsv",txt,"text/tab-separated-values");}});
-loadCatalog();
+loadCatalog();loadDefaultTextures();
 })();
